@@ -5,7 +5,9 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.app.NotificationManager
 import android.content.Intent
+import android.net.Uri
 import android.provider.Settings as AndroidSettings
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -21,15 +23,18 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +43,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.core.content.ContextCompat
 import androidx.core.app.NotificationManagerCompat
 import com.leessmin.wallet.ui.WalletUiState
@@ -52,6 +61,8 @@ fun SettingsScreen(
     onDailyBalanceReminderTimeChange: (Int, Int) -> Unit,
     onUpdateBalanceReminderEnabledChange: (Boolean) -> Unit,
     onUpdateBalanceReminderTimeChange: (Int, Int) -> Unit,
+    onExportBackup: suspend () -> String,
+    onImportBackup: suspend (String) -> Int,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -62,7 +73,46 @@ fun SettingsScreen(
         })
     var paydayInput by remember(uiState.settings.payday) { mutableStateOf(uiState.settings.payday.toString()) }
     var budgetInput by remember(uiState.settings.cycleBudget) { mutableStateOf(uiState.settings.cycleBudget.toString()) }
+    var showImportConfirmation by remember { mutableStateOf(false) }
+    var backupInProgress by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+        if (uri != null) coroutineScope.launch {
+            backupInProgress = true
+            try {
+                val json = onExportBackup()
+                withContext(Dispatchers.IO) {
+                    val output = context.contentResolver.openOutputStream(uri)
+                        ?: error("无法写入所选文件。")
+                    output.bufferedWriter(Charsets.UTF_8).use { it.write(json) }
+                }
+                Toast.makeText(context, "数据已导出为 JSON 文件。", Toast.LENGTH_LONG).show()
+            } catch (error: Exception) {
+                Toast.makeText(context, "导出失败：${error.message ?: "请重试。"}", Toast.LENGTH_LONG).show()
+            } finally {
+                backupInProgress = false
+            }
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) coroutineScope.launch {
+            backupInProgress = true
+            try {
+                val json = withContext(Dispatchers.IO) {
+                    val input = context.contentResolver.openInputStream(uri)
+                        ?: error("无法读取所选文件。")
+                    input.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                }
+                val count = onImportBackup(json)
+                Toast.makeText(context, "导入完成，已覆盖本地数据，共恢复 $count 条每日余额。", Toast.LENGTH_LONG).show()
+            } catch (error: Exception) {
+                Toast.makeText(context, "导入失败：${error.message ?: "文件无效或无法读取。"}", Toast.LENGTH_LONG).show()
+            } finally {
+                backupInProgress = false
+            }
+        }
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -145,6 +195,44 @@ fun SettingsScreen(
                 }
             }
         }
+
+        item {
+            Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.White)) {
+                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("数据备份", color = WalletInk, fontWeight = FontWeight.Bold)
+                    Text("将余额记录和所有设置保存为 JSON 文件，或从备份文件恢复。", color = WalletMuted, fontSize = 13.sp)
+                    Button(
+                        onClick = { exportLauncher.launch("wallet-backup-${LocalDate.now()}.json") },
+                        enabled = !backupInProgress,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp)
+                    ) { Text("导出数据到文件") }
+                    OutlinedButton(
+                        onClick = { showImportConfirmation = true },
+                        enabled = !backupInProgress,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp)
+                    ) { Text("从 JSON 文件导入") }
+                }
+            }
+        }
+    }
+
+    if (showImportConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showImportConfirmation = false },
+            title = { Text("导入并覆盖数据？") },
+            text = { Text("导入会替换本机所有余额记录、预算周期和通知设置。建议先导出一份当前数据备份。") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showImportConfirmation = false
+                    importLauncher.launch(arrayOf("application/json", "text/*", "application/octet-stream"))
+                }) { Text("选择备份文件") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showImportConfirmation = false }) { Text("取消") }
+            }
+        )
     }
 }
 

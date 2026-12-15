@@ -2,6 +2,7 @@ package com.leessmin.wallet.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.leessmin.wallet.data.backup.WalletBackupRepository
 import com.leessmin.wallet.data.reminder.DailyReminderScheduler
 import com.leessmin.wallet.data.reminder.ReminderKind
 import com.leessmin.wallet.data.repository.SettingsRepository
@@ -21,7 +22,8 @@ import kotlinx.coroutines.launch
 class WalletViewModel(
     private val walletRepository: WalletRepository,
     private val settingsRepository: SettingsRepository,
-    private val reminderScheduler: DailyReminderScheduler
+    private val reminderScheduler: DailyReminderScheduler,
+    private val walletBackupRepository: WalletBackupRepository
 ) : ViewModel() {
     private val reportPeriod = MutableStateFlow(ReportPeriod.DAY)
     private val reportDate = MutableStateFlow(LocalDate.now())
@@ -103,6 +105,30 @@ class WalletViewModel(
             settingsRepository.setUpdateBalanceReminderEnabled(true)
         }
         reminderScheduler.schedule(ReminderKind.UPDATE_BALANCE, hour, minute)
+    }
+
+    suspend fun exportBackupJson(): String = walletBackupRepository.exportJson()
+
+    suspend fun importBackupJson(json: String): Int {
+        val importedCount = walletBackupRepository.importJson(json)
+        val settings = settingsRepository.settings.value
+        reminderScheduler.cancel(ReminderKind.DAILY_BALANCE)
+        reminderScheduler.cancel(ReminderKind.UPDATE_BALANCE)
+        if (settings.dailyBalanceReminderEnabled) {
+            reminderScheduler.schedule(
+                ReminderKind.DAILY_BALANCE,
+                settings.dailyBalanceReminderHour,
+                settings.dailyBalanceReminderMinute
+            )
+        }
+        if (settings.updateBalanceReminderEnabled) {
+            reminderScheduler.schedule(
+                ReminderKind.UPDATE_BALANCE,
+                settings.updateBalanceReminderHour,
+                settings.updateBalanceReminderMinute
+            )
+        }
+        return importedCount
     }
 
     fun selectReportPeriod(period: ReportPeriod) {

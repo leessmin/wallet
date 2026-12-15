@@ -53,6 +53,21 @@ class SettingsRepository(private val preferences: SharedPreferences) {
         _settings.value = _settings.value.copy(updateBalanceReminderHour = hour, updateBalanceReminderMinute = minute)
     }
 
+    fun replaceSettings(settings: WalletSettings) {
+        val editor = preferences.edit()
+        preferences.all.keys.filter { it.startsWith("balance_") }.forEach(editor::remove)
+        editor.putInt(WalletPreferenceKeys.PAYDAY, settings.payday)
+            .putString(WalletPreferenceKeys.BUDGET, settings.cycleBudget.toString())
+            .putBoolean(WalletPreferenceKeys.DAILY_BALANCE_REMINDER_ENABLED, settings.dailyBalanceReminderEnabled)
+            .putInt(WalletPreferenceKeys.DAILY_BALANCE_REMINDER_HOUR, settings.dailyBalanceReminderHour)
+            .putInt(WalletPreferenceKeys.DAILY_BALANCE_REMINDER_MINUTE, settings.dailyBalanceReminderMinute)
+            .putBoolean(WalletPreferenceKeys.UPDATE_BALANCE_REMINDER_ENABLED, settings.updateBalanceReminderEnabled)
+            .putInt(WalletPreferenceKeys.UPDATE_BALANCE_REMINDER_HOUR, settings.updateBalanceReminderHour)
+            .putInt(WalletPreferenceKeys.UPDATE_BALANCE_REMINDER_MINUTE, settings.updateBalanceReminderMinute)
+            .apply()
+        _settings.value = settings
+    }
+
     fun legacyBalances(): List<Pair<String, Double>> = preferences.all.mapNotNull { (key, value) ->
         if (!key.startsWith("balance_") || value !is String) return@mapNotNull null
         value.toDoubleOrNull()?.let { key.removePrefix("balance_") to it }

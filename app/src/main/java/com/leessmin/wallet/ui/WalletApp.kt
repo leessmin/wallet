@@ -97,6 +97,8 @@ fun WalletApp(viewModel: WalletViewModel) {
                 onDailyBalanceReminderTimeChange = viewModel::setDailyBalanceReminderTime,
                 onUpdateBalanceReminderEnabledChange = viewModel::setUpdateBalanceReminderEnabled,
                 onUpdateBalanceReminderTimeChange = viewModel::setUpdateBalanceReminderTime,
+                onExportBackup = viewModel::exportBackupJson,
+                onImportBackup = viewModel::importBackupJson,
                 modifier = Modifier.padding(contentPadding)
             )
         }

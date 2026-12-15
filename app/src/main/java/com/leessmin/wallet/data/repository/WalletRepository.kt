@@ -10,6 +10,12 @@ import kotlinx.coroutines.flow.Flow
 class WalletRepository(private val dailyBalanceDao: DailyBalanceDao) {
     val balances: Flow<List<DailyBalanceEntity>> = dailyBalanceDao.observeAll()
 
+    suspend fun allBalances(): List<DailyBalanceEntity> = dailyBalanceDao.getAll()
+
+    suspend fun replaceBalances(balances: List<DailyBalanceEntity>) {
+        dailyBalanceDao.replaceAll(balances)
+    }
+
     suspend fun currentBalanceSummary(today: LocalDate, payday: Int, cycleBudget: Double): CurrentBalanceSummary {
         val start = cycleStart(today, payday)
         val endMonth = YearMonth.from(start).plusMonths(1)

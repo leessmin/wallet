@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import com.leessmin.wallet.data.backup.WalletBackupRepository
 import com.leessmin.wallet.data.local.WalletDatabase
 import com.leessmin.wallet.data.reminder.DailyReminderScheduler
 import com.leessmin.wallet.data.repository.SettingsRepository
@@ -21,6 +22,7 @@ class AppContainer(context: Context) {
 
     val settingsRepository = SettingsRepository(preferences)
     val walletRepository = WalletRepository(database.dailyBalanceDao())
+    val walletBackupRepository = WalletBackupRepository(walletRepository, settingsRepository)
     val reminderScheduler = DailyReminderScheduler(appContext)
 
     val walletViewModelFactory: ViewModelProvider.Factory = object : ViewModelProvider.Factory {
@@ -32,7 +34,8 @@ class AppContainer(context: Context) {
             return WalletViewModel(
                 walletRepository,
                 settingsRepository,
-                reminderScheduler
+                reminderScheduler,
+                walletBackupRepository
             ) as T
         }
     }
