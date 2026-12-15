@@ -1,7 +1,9 @@
 package com.leessmin.wallet.ui.screens
 
 import android.app.DatePickerDialog
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -10,13 +12,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -27,6 +32,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -34,8 +41,6 @@ import androidx.compose.ui.unit.sp
 import com.leessmin.wallet.data.local.DailyBalanceEntity
 import com.leessmin.wallet.ui.ReportPeriod
 import com.leessmin.wallet.ui.WalletUiState
-import com.leessmin.wallet.ui.theme.WalletInk
-import com.leessmin.wallet.ui.theme.WalletMuted
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.DayOfWeek
@@ -61,19 +66,38 @@ fun ReportsScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.White)) {
-                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("收支报表", color = WalletInk, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Card(shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("收支报表", color = MaterialTheme.colorScheme.onSurface, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("看看每段时间的消费变化", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                    }
+                    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(16.dp)).padding(5.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         ReportPeriod.entries.forEach { period ->
-                            FilterChip(
-                                selected = uiState.reportPeriod == period,
-                                onClick = { onSelectPeriod(period) },
-                                label = { Text(period.label) }
-                            )
+                            val selected = uiState.reportPeriod == period
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (selected) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent)
+                                    .selectable(
+                                        selected = selected,
+                                        onClick = { onSelectPeriod(period) },
+                                        role = Role.Tab
+                                    )
+                                    .padding(vertical = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = period.label,
+                                    color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                    fontSize = 13.sp
+                                )
+                            }
                         }
                     }
-                    TextButton(
+                    androidx.compose.material3.OutlinedButton(
                         onClick = {
                             when (uiState.reportPeriod) {
                                 ReportPeriod.DAY, ReportPeriod.WEEK -> DatePickerDialog(
@@ -87,20 +111,37 @@ fun ReportsScreen(
                                 ReportPeriod.YEAR -> showYearPicker = true
                             }
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(15.dp),
+                        contentPadding = PaddingValues(vertical = 13.dp)
                     ) {
-                        Text("${periodTitle(uiState)} ▾", color = WalletInk, fontWeight = FontWeight.SemiBold)
+                        Text("${periodTitle(uiState)} ▾", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
                     }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { onMoveDate(-1) }, modifier = Modifier.weight(1f)) {
-                            Text("‹ 上一${uiState.reportPeriod.unit}")
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = { onMoveDate(-1) },
+                            modifier = Modifier.weight(1f).height(48.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                                Text("‹", fontSize = 28.sp, lineHeight = 28.sp)
+                                Spacer(Modifier.width(4.dp))
+                                Text("上一${uiState.reportPeriod.unit}", fontSize = 13.sp)
+                            }
                         }
-                        TextButton(
+                        androidx.compose.material3.OutlinedButton(
                             onClick = { onMoveDate(1) },
                             enabled = canMoveForward(uiState),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).height(48.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp)
                         ) {
-                            Text("下一${uiState.reportPeriod.unit} ›")
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                                Text("下一${uiState.reportPeriod.unit}", fontSize = 13.sp)
+                                Spacer(Modifier.width(4.dp))
+                                Text("›", fontSize = 28.sp, lineHeight = 28.sp)
+                            }
                         }
                     }
                     if (uiState.reportPeriod == ReportPeriod.DAY) {
@@ -108,15 +149,15 @@ fun ReportsScreen(
                         ReportMetric("当日净支出", record?.spent?.let { "¥${money(it)}" } ?: "暂无完整记录")
                         ReportMetric("当天剩余", record?.let { "¥${money(it.remaining)}" } ?: "未记录")
                     } else {
-                        Text("¥${money(reportTotal)}", color = WalletInk, fontSize = 34.sp, fontWeight = FontWeight.Bold)
-                        Text("期间净支出", color = WalletMuted, fontSize = 13.sp)
+                        Text("本期净支出", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                        Text("¥${money(reportTotal)}", color = MaterialTheme.colorScheme.onSurface, fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp)
                         HorizontalDivider()
                         ReportMetric("有余额记录", "${uiState.reportBalances.size} 天")
                         ReportMetric("可计算支出", "$reportCompleteDays 天")
                     }
                     Text(
                         "净支出根据相邻日期的余额变化计算；缺少前一日余额的记录不会计入合计。",
-                        color = WalletMuted,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 12.sp
                     )
                 }
@@ -125,12 +166,12 @@ fun ReportsScreen(
 
         if (uiState.reportPeriod == ReportPeriod.MONTH || uiState.reportPeriod == ReportPeriod.WEEK) {
             item {
-                Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.White)) {
+                Card(shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Column(Modifier.fillMaxWidth().padding(20.dp)) {
-                        Text("每日明细", color = WalletInk, fontWeight = FontWeight.Bold)
+                        Text("每日明细", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(10.dp))
                         if (uiState.reportBalances.isEmpty()) {
-                            Text(if (uiState.reportPeriod == ReportPeriod.WEEK) "这一周还没有余额记录。" else "这个月还没有余额记录。", color = WalletMuted)
+                            Text(if (uiState.reportPeriod == ReportPeriod.WEEK) "这一周还没有余额记录。" else "这个月还没有余额记录。", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         } else {
                             uiState.reportBalances.forEach { DailyReportRow(it) }
                         }
@@ -141,12 +182,12 @@ fun ReportsScreen(
 
         if (uiState.reportPeriod == ReportPeriod.YEAR) {
             item {
-                Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.White)) {
+                Card(shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Column(Modifier.fillMaxWidth().padding(20.dp)) {
-                        Text("每月净支出", color = WalletInk, fontWeight = FontWeight.Bold)
+                        Text("每月净支出", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(10.dp))
                         if (uiState.reportBalances.isEmpty()) {
-                            Text("这一年还没有余额记录。", color = WalletMuted)
+                            Text("这一年还没有余额记录。", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         } else {
                             uiState.reportBalances.groupBy { YearMonth.parse(it.date.substring(0, 7)) }
                                 .toSortedMap()
@@ -201,21 +242,24 @@ private fun MonthPickerDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton(onClick = { selectedYear-- }) { Text("‹") }
-                    Text("${selectedYear}年", color = WalletInk, fontWeight = FontWeight.Bold)
-                    TextButton(onClick = { selectedYear++ }, enabled = selectedYear < today.year) { Text("›") }
+                    androidx.compose.material3.IconButton(onClick = { selectedYear-- }, modifier = Modifier.size(48.dp)) { Text("‹", fontSize = 30.sp) }
+                    Text("${selectedYear}年", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                    androidx.compose.material3.IconButton(onClick = { selectedYear++ }, enabled = selectedYear < today.year, modifier = Modifier.size(48.dp)) { Text("›", fontSize = 30.sp) }
                 }
                 listOf(1, 5, 9).forEach { firstMonth ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         (firstMonth until firstMonth + 4).forEach { month ->
                             val isFutureMonth = selectedYear == today.year && month > today.monthValue
-                            FilterChip(
-                                selected = selectedMonth == month,
-                                onClick = { selectedMonth = month },
-                                enabled = !isFutureMonth,
-                                label = { Text("${month}月") },
-                                modifier = Modifier.weight(1f)
-                            )
+                            val selected = selectedMonth == month
+                            Box(
+                                Modifier.weight(1f).height(42.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                                    .selectable(selected, enabled = !isFutureMonth, role = Role.RadioButton, onClick = { selectedMonth = month }),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("${month}月", color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
+                            }
                         }
                     }
                 }
@@ -247,19 +291,23 @@ private fun YearPickerDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton(onClick = { decadeStart = (decadeStart - 10).coerceAtLeast(1900) }, enabled = decadeStart > 1900) { Text("‹") }
-                    Text("${decadeStart}–${minOf(decadeStart + 9, currentYear)}年", color = WalletInk, fontWeight = FontWeight.Bold)
-                    TextButton(onClick = { decadeStart += 10 }, enabled = decadeStart + 10 <= currentYear) { Text("›") }
+                    androidx.compose.material3.IconButton(onClick = { decadeStart = (decadeStart - 10).coerceAtLeast(1900) }, enabled = decadeStart > 1900, modifier = Modifier.size(48.dp)) { Text("‹", fontSize = 30.sp) }
+                    Text("${decadeStart}–${minOf(decadeStart + 9, currentYear)}年", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                    androidx.compose.material3.IconButton(onClick = { decadeStart += 10 }, enabled = decadeStart + 10 <= currentYear, modifier = Modifier.size(48.dp)) { Text("›", fontSize = 30.sp) }
                 }
                 years.chunked(3).forEach { rowYears ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         rowYears.forEach { year ->
-                            FilterChip(
-                                selected = year == selectedYear,
-                                onClick = { onSelect(year) },
-                                label = { Text("${year}") },
-                                modifier = Modifier.weight(1f)
-                            )
+                            val selected = year == selectedYear
+                            Box(
+                                Modifier.weight(1f).height(42.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                                    .selectable(selected, role = Role.RadioButton, onClick = { onSelect(year) }),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("$year", color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
+                            }
                         }
                         repeat(3 - rowYears.size) { Spacer(Modifier.weight(1f)) }
                     }
@@ -308,18 +356,18 @@ private fun canMoveForward(uiState: WalletUiState): Boolean = when (uiState.repo
 private fun DailyReportRow(record: DailyBalanceEntity) {
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(record.date, color = WalletInk, fontWeight = FontWeight.Medium)
-            Text("剩余 ¥${money(record.remaining)}", color = WalletMuted, fontSize = 12.sp)
+            Text(record.date, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium)
+            Text("剩余 ¥${money(record.remaining)}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
         }
-        Text(record.spent?.let { "¥${money(it)}" } ?: "—", color = WalletInk, fontWeight = FontWeight.SemiBold)
+        Text(record.spent?.let { "¥${money(it)}" } ?: "—", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
     }
 }
 
 @Composable
 private fun ReportMetric(label: String, value: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, color = WalletMuted)
-        Text(value, color = WalletInk, fontWeight = FontWeight.SemiBold)
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
     }
 }
 

@@ -50,8 +50,6 @@ import kotlinx.coroutines.withContext
 import androidx.core.content.ContextCompat
 import androidx.core.app.NotificationManagerCompat
 import com.leessmin.wallet.ui.WalletUiState
-import com.leessmin.wallet.ui.theme.WalletInk
-import com.leessmin.wallet.ui.theme.WalletMuted
 
 @Composable
 fun SettingsScreen(
@@ -116,14 +114,14 @@ fun SettingsScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         item {
-            Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.White)) {
+            Card(shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("周期与预算", color = WalletInk, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                    Text("按发薪日开始一个周期，并设置这段时间的总预算。", color = WalletMuted, fontSize = 13.sp)
+                    Text("周期与预算", color = MaterialTheme.colorScheme.onSurface, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Text("按发薪日开始一个周期，并设置这段时间的总预算。", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                     OutlinedTextField(
                         value = paydayInput,
                         onValueChange = { value ->
@@ -148,7 +146,8 @@ fun SettingsScreen(
                     Button(
                         onClick = { onSaveCycle(paydayInput, budgetInput) },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(),
                         enabled = paydayInput.toIntOrNull()?.let { it in 1..31 } == true && budgetInput.toDoubleOrNull() != null
                     ) { Text("保存周期设置") }
                 }
@@ -157,7 +156,8 @@ fun SettingsScreen(
 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("通知设置", color = WalletInk, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("通知提醒", color = MaterialTheme.colorScheme.onSurface, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("按你的习惯设定提醒时间", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                 ReminderSettingCard(
                     title = "今日余额通知",
                     description = "查看本周期剩余金额和今天建议可花额度。",
@@ -180,7 +180,7 @@ fun SettingsScreen(
                 )
                 Text(
                     if (notificationsAllowed) "系统通知权限正常" else "系统通知或其中一个通知渠道已关闭",
-                    color = if (notificationsAllowed) WalletMuted else MaterialTheme.colorScheme.error,
+                    color = if (notificationsAllowed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
                     fontSize = 12.sp
                 )
                 if (!notificationsAllowed) {
@@ -197,15 +197,15 @@ fun SettingsScreen(
         }
 
         item {
-            Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.White)) {
+            Card(shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
                 Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("数据备份", color = WalletInk, fontWeight = FontWeight.Bold)
-                    Text("将余额记录和所有设置保存为 JSON 文件，或从备份文件恢复。", color = WalletMuted, fontSize = 13.sp)
+                    Text("数据备份", color = MaterialTheme.colorScheme.onSecondaryContainer, fontWeight = FontWeight.Bold)
+                    Text("将余额记录和所有设置保存为 JSON 文件，或从备份文件恢复。", color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = .78f), fontSize = 13.sp)
                     Button(
                         onClick = { exportLauncher.launch("wallet-backup-${LocalDate.now()}.json") },
                         enabled = !backupInProgress,
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp)
+                        shape = RoundedCornerShape(16.dp)
                     ) { Text("导出数据到文件") }
                     OutlinedButton(
                         onClick = { showImportConfirmation = true },
@@ -248,12 +248,12 @@ private fun ReminderSettingCard(
     onRequestPermission: () -> Unit
 ) {
     val context = LocalContext.current
-    Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.White)) {
+    Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(title, color = WalletInk, fontWeight = FontWeight.Bold)
-                    Text(description, color = WalletMuted, fontSize = 13.sp)
+                    Text(title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                    Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                 }
                 Switch(checked = enabled, onCheckedChange = { value ->
                     onEnabledChange(value)
