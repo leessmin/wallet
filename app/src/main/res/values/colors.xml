@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="wallet_blue">#FF9CCFF5</color>
+    <color name="wallet_blue_dark">#FF5B91BF</color>
+    <color name="wallet_pale">#FFEAF5FE</color>
+    <color name="wallet_background">#FFF7FBFF</color>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>
