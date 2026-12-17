@@ -24,7 +24,12 @@ class DailyReminderScheduler(context: Context) {
         }
         val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         alarmManager.cancel(pendingIntent)
-        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextTrigger.timeInMillis, pendingIntent)
+        alarmManager.setInexactRepeating(
+            AlarmManager.RTC_WAKEUP,
+            nextTrigger.timeInMillis,
+            AlarmManager.INTERVAL_DAY,
+            pendingIntent
+        )
     }
 
     fun cancel(kind: ReminderKind) {

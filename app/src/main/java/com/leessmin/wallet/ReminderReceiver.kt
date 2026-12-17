@@ -31,6 +31,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     ReminderKind.DAILY_BALANCE -> settings.dailyBalanceReminderEnabled
                     ReminderKind.UPDATE_BALANCE -> settings.updateBalanceReminderEnabled
                 }
+
                 val manager = context.getSystemService(NotificationManager::class.java)
                 Log.i(TAG, "Alarm received: kind=$kind, enabled=$enabled, notificationsEnabled=${manager.areNotificationsEnabled()}")
 
@@ -60,14 +61,6 @@ class ReminderReceiver : BroadcastReceiver() {
                         .build()
                     manager.notify(kind.notificationId, notification)
                     Log.i(TAG, "Notification posted: kind=$kind")
-                }
-
-                if (enabled) {
-                    val (hour, minute) = when (kind) {
-                        ReminderKind.DAILY_BALANCE -> settings.dailyBalanceReminderHour to settings.dailyBalanceReminderMinute
-                        ReminderKind.UPDATE_BALANCE -> settings.updateBalanceReminderHour to settings.updateBalanceReminderMinute
-                    }
-                    scheduler.schedule(kind, hour, minute)
                 }
             } catch (error: Exception) {
                 Log.e(TAG, "Failed to handle $kind reminder", error)
