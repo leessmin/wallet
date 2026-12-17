@@ -49,6 +49,7 @@ class WalletViewModel(
                 settings.payday,
                 settings.cycleBudget
             )
+            walletRepository.recalculateSpending(settings.payday, settings.cycleBudget)
         }
     }
 

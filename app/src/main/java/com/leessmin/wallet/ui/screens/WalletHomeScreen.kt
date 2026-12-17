@@ -69,7 +69,7 @@ fun WalletHomeScreen(
                     Text("¥${formatMoney(uiState.currentBalance)}", color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 38.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp)
                     Spacer(Modifier.height(20.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Metric("每日建议", "¥${formatMoney(uiState.dailySuggestedAmount)}", Modifier.weight(1f))
+                        Metric("每天还能花费", "¥${formatMoney(uiState.dailySuggestedAmount)}", Modifier.weight(1f))
                         Metric("还剩", "${uiState.daysRemaining} 天", Modifier.weight(1f))
                         Metric(
                             "今日花销",

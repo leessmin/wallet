@@ -1,7 +1,9 @@
 package com.leessmin.wallet.ui.screens
 
 import android.app.DatePickerDialog
+import android.graphics.Paint
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -32,9 +35,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -59,12 +66,36 @@ fun ReportsScreen(
     var showYearPicker by remember { mutableStateOf(false) }
     val reportTotal = uiState.reportBalances.sumOf { it.spent ?: 0.0 }
     val reportCompleteDays = uiState.reportBalances.count { it.spent != null }
+    val chartData = remember(uiState.reportPeriod, uiState.reportDate, uiState.reportBalances) {
+        buildChartData(uiState.reportPeriod, uiState.reportDate, uiState.reportBalances)
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        if (uiState.reportPeriod != ReportPeriod.DAY) {
+            item {
+                Card(shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.fillMaxWidth().padding(20.dp)) {
+                        Text(
+                            when (uiState.reportPeriod) {
+                                ReportPeriod.WEEK -> "每日净支出"
+                                ReportPeriod.MONTH -> "每周净支出"
+                                ReportPeriod.YEAR -> "每月净支出"
+                                ReportPeriod.DAY -> ""
+                            },
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        SpendingBarChart(chartData)
+                    }
+                }
+            }
+        }
+
         item {
             Card(shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -156,7 +187,7 @@ fun ReportsScreen(
                         ReportMetric("可计算支出", "$reportCompleteDays 天")
                     }
                     Text(
-                        "净支出根据相邻日期的余额变化计算；缺少前一日余额的记录不会计入合计。",
+                        "净支出根据同一预算周期内最近一条更早的余额变化计算。",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 12.sp
                     )
@@ -164,14 +195,43 @@ fun ReportsScreen(
             }
         }
 
-        if (uiState.reportPeriod == ReportPeriod.MONTH || uiState.reportPeriod == ReportPeriod.WEEK) {
+        if (uiState.reportPeriod == ReportPeriod.MONTH) {
+            item {
+                Card(shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.fillMaxWidth().padding(20.dp)) {
+                        Text("每周明细", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(10.dp))
+                        if (uiState.reportBalances.isEmpty()) {
+                            Text("这个月还没有余额记录。", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else {
+                            uiState.reportBalances
+                                .groupBy { LocalDate.parse(it.date).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) }
+                                .toSortedMap()
+                                .forEach { (weekStart, entries) ->
+                                    val monthStart = uiState.reportDate.withDayOfMonth(1)
+                                    val monthEnd = YearMonth.from(uiState.reportDate).atEndOfMonth()
+                                    val rangeStart = maxOf(weekStart, monthStart)
+                                    val rangeEnd = minOf(weekStart.plusDays(6), monthEnd)
+                                    val total = entries.sumOf { it.spent ?: 0.0 }
+                                    ReportMetric(
+                                        "${rangeStart.monthValue}/${rangeStart.dayOfMonth}–${rangeEnd.monthValue}/${rangeEnd.dayOfMonth}",
+                                        "¥${money(total)}"
+                                    )
+                                }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (uiState.reportPeriod == ReportPeriod.WEEK) {
             item {
                 Card(shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Column(Modifier.fillMaxWidth().padding(20.dp)) {
                         Text("每日明细", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(10.dp))
                         if (uiState.reportBalances.isEmpty()) {
-                            Text(if (uiState.reportPeriod == ReportPeriod.WEEK) "这一周还没有余额记录。" else "这个月还没有余额记录。", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("这一周还没有余额记录。", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         } else {
                             uiState.reportBalances.forEach { DailyReportRow(it) }
                         }
@@ -223,6 +283,141 @@ fun ReportsScreen(
                 showYearPicker = false
             }
         )
+    }
+}
+
+private data class ChartEntry(val label: String, val amount: Double)
+
+private fun buildChartData(
+    period: ReportPeriod,
+    selectedDate: LocalDate,
+    balances: List<DailyBalanceEntity>
+): List<ChartEntry> = when (period) {
+    ReportPeriod.DAY -> emptyList()
+    ReportPeriod.WEEK -> {
+        val start = selectedDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        (0..6).map { offset ->
+            val date = start.plusDays(offset.toLong())
+            ChartEntry(
+                listOf("一", "二", "三", "四", "五", "六", "日")[offset],
+                balances.firstOrNull { it.date == date.toString() }?.spent ?: 0.0
+            )
+        }
+    }
+    ReportPeriod.MONTH -> {
+        val monthStart = selectedDate.withDayOfMonth(1)
+        val monthEnd = YearMonth.from(selectedDate).atEndOfMonth()
+        val byWeek = balances.groupBy { LocalDate.parse(it.date).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) }
+        generateSequence(monthStart.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))) { it.plusWeeks(1) }
+            .takeWhile { it <= monthEnd }
+            .mapIndexed { index, monday ->
+                ChartEntry("${index + 1}周", byWeek[monday].orEmpty().sumOf { it.spent ?: 0.0 })
+            }.toList()
+    }
+    ReportPeriod.YEAR -> {
+        val byMonth = balances.groupBy { YearMonth.parse(it.date.substring(0, 7)) }
+        (1..12).map { month ->
+            val key = YearMonth.of(selectedDate.year, month)
+            ChartEntry("${month}月", byMonth[key].orEmpty().sumOf { it.spent ?: 0.0 })
+        }
+    }
+}
+
+@Composable
+private fun SpendingBarChart(entries: List<ChartEntry>) {
+    val barColor = MaterialTheme.colorScheme.primary
+    val baselineColor = MaterialTheme.colorScheme.outlineVariant
+    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val density = LocalDensity.current
+    var selectedIndex by remember(entries) { mutableIntStateOf(-1) }
+    val axisGutter = remember(entries, density) {
+        val rawMinimum = minOf(0.0, entries.minOfOrNull { it.amount } ?: 0.0)
+        val rawMaximum = maxOf(0.0, entries.maxOfOrNull { it.amount } ?: 0.0)
+        val range = (rawMaximum - rawMinimum).takeIf { it > 0.0 } ?: 5.0
+        val minimum = if (rawMaximum == rawMinimum) rawMinimum - range / 2.0 else rawMinimum
+        val maximum = if (rawMaximum == rawMinimum) rawMaximum + range / 2.0 else rawMaximum
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = with(density) { 10.sp.toPx() } }
+        val widestLabel = (0..5).maxOf { tick ->
+            paint.measureText(String.format("%.0f", maximum - (maximum - minimum) / 5.0 * tick))
+        }
+        with(density) { (widestLabel + 10.dp.toPx()).toDp() }.coerceIn(30.dp, 84.dp)
+    }
+    Column {
+        Canvas(
+            Modifier.fillMaxWidth().height(190.dp).pointerInput(entries, axisGutter) {
+                detectTapGestures { tap ->
+                    val plotLeft = axisGutter.toPx()
+                    val plotWidth = size.width - plotLeft - 4.dp.toPx()
+                    if (tap.x >= plotLeft && plotWidth > 0f) {
+                        selectedIndex = (((tap.x - plotLeft) / plotWidth) * entries.size)
+                            .toInt().coerceIn(entries.indices)
+                    }
+                }
+            }
+        ) {
+            val rawMinimum = minOf(0.0, entries.minOfOrNull { it.amount } ?: 0.0)
+            val rawMaximum = maxOf(0.0, entries.maxOfOrNull { it.amount } ?: 0.0)
+            val range = (rawMaximum - rawMinimum).takeIf { it > 0.0 } ?: 5.0
+            val minimum = if (rawMaximum == rawMinimum) rawMinimum - range / 2.0 else rawMinimum
+            val maximum = if (rawMaximum == rawMinimum) rawMaximum + range / 2.0 else rawMaximum
+            val interval = (maximum - minimum) / 5.0
+            val plotLeft = axisGutter.toPx()
+            val plotRight = size.width - 4.dp.toPx()
+            val plotTop = 12.dp.toPx()
+            val plotBottom = size.height - 8.dp.toPx()
+            val plotHeight = plotBottom - plotTop
+            val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = labelColor.toArgb()
+                textSize = 10.sp.toPx()
+                textAlign = Paint.Align.RIGHT
+            }
+            val selectedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = barColor.toArgb()
+                textSize = 12.sp.toPx()
+                textAlign = Paint.Align.CENTER
+                typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+            }
+            val zeroY = plotBottom - ((0.0 - minimum) / (maximum - minimum)).toFloat() * plotHeight
+            for (tick in 0..5) {
+                val value = maximum - interval * tick
+                val y = plotTop + plotHeight * tick / 5f
+                drawLine(
+                    baselineColor,
+                    androidx.compose.ui.geometry.Offset(plotLeft, y),
+                    androidx.compose.ui.geometry.Offset(plotRight, y),
+                    strokeWidth = if (tick == 5) 1.5.dp.toPx() else 1.dp.toPx()
+                )
+                drawContext.canvas.nativeCanvas.drawText(
+                    String.format("%.0f", value),
+                    plotLeft - 6.dp.toPx(),
+                    y + labelPaint.textSize / 3f,
+                    labelPaint
+                )
+            }
+            val slotWidth = (plotRight - plotLeft) / entries.size.coerceAtLeast(1)
+            val barWidth = (slotWidth * 0.52f).coerceAtLeast(3.dp.toPx())
+            entries.forEachIndexed { index, entry ->
+                val centerX = plotLeft + slotWidth * (index + 0.5f)
+                val valueY = plotBottom - ((entry.amount - minimum) / (maximum - minimum)).toFloat() * plotHeight
+                val top = minOf(valueY, zeroY)
+                val barHeight = kotlin.math.abs(valueY - zeroY)
+                drawRoundRect(
+                    color = barColor,
+                    topLeft = androidx.compose.ui.geometry.Offset(centerX - barWidth / 2f, top),
+                    size = androidx.compose.ui.geometry.Size(barWidth, barHeight.coerceAtLeast(if (entry.amount == 0.0) 0f else 2.dp.toPx())),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx())
+                )
+                if (index == selectedIndex) {
+                    val labelY = if (entry.amount >= 0.0) (top - 6.dp.toPx()).coerceAtLeast(selectedPaint.textSize) else (top + barHeight + selectedPaint.textSize + 4.dp.toPx()).coerceAtMost(size.height - 2.dp.toPx())
+                    drawContext.canvas.nativeCanvas.drawText("¥${String.format("%.2f", entry.amount)}", centerX, labelY, selectedPaint)
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(start = axisGutter, end = 4.dp)) {
+            entries.forEach { entry ->
+                Text(entry.label, modifier = Modifier.weight(1f), color = labelColor, fontSize = 10.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1)
+            }
+        }
     }
 }
 

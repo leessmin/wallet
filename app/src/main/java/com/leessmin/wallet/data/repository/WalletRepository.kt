@@ -30,7 +30,7 @@ class WalletRepository(private val dailyBalanceDao: DailyBalanceDao) {
         val previousBalance = if (date == cycleStart) {
             cycleBudget
         } else {
-            dailyBalanceDao.findByDate(date.minusDays(1).toString())?.remaining
+            dailyBalanceDao.latestBefore(cycleStart.toString(), date.toString())?.remaining
         }
         dailyBalanceDao.upsert(
             DailyBalanceEntity(
@@ -47,10 +47,13 @@ class WalletRepository(private val dailyBalanceDao: DailyBalanceDao) {
         }.sortedBy { it.first }
         val balanceByDate = sortedRecords.toMap()
         val legacyEntities = sortedRecords.map { (date, remaining) ->
-            val previousBalance = if (date == cycleStart(date, payday)) {
+            val start = cycleStart(date, payday)
+            val previousBalance = if (date == start) {
                 cycleBudget
             } else {
-                balanceByDate[date.minusDays(1)]
+                balanceByDate.entries
+                    .lastOrNull { (previousDate, _) -> previousDate >= start && previousDate < date }
+                    ?.value
             }
             DailyBalanceEntity(
                 date = date.toString(),
@@ -59,6 +62,22 @@ class WalletRepository(private val dailyBalanceDao: DailyBalanceDao) {
             )
         }
         dailyBalanceDao.insertIfAbsent(legacyEntities)
+    }
+
+    suspend fun recalculateSpending(payday: Int, cycleBudget: Double) {
+        val balances = dailyBalanceDao.getAll()
+        balances.forEachIndexed { index, balance ->
+            val date = LocalDate.parse(balance.date)
+            val start = cycleStart(date, payday)
+            val previousBalance = if (date == start) {
+                cycleBudget
+            } else {
+                balances.subList(0, index)
+                    .lastOrNull { LocalDate.parse(it.date) >= start }
+                    ?.remaining
+            }
+            dailyBalanceDao.updateSpent(balance.date, previousBalance?.minus(balance.remaining))
+        }
     }
 
     private fun cycleStart(date: LocalDate, payday: Int): LocalDate {
